@@ -318,6 +318,23 @@ It retrieves external spatio-temporal priors from `E` by `day_of_week`, `minute_
 pred_future: [B, Q, N, 1]
 ```
 
+## Computational Efficiency
+
+The benchmark separates the offline cost of building the weekly template field from the cost of training and running a forecaster with that field.
+
+- **Stage I — Embedding-field learning and construction.** Pretrain the embedding learner on the training split, generate dynamic embeddings for the training queries, and aggregate them by time-of-week slot. The resulting sensor-indexed weekly template is saved as a fixed lookup table and can be reused for downstream runs on the same sensor network.
+- **Stage II — Prior-guided forecasting.** TemporalFormer retrieves historical and future priors from the saved weekly template. The parameter count, training timings, inference timings, and GPU memory measurements reported for STEFF-TFormer in the manuscript's Table IV cover this stage. A forecast uses the fixed template without running the Stage I encoder.
+
+| Dataset | Stage I batch size | Stage I pretraining, 100 iterations (s) | Reported Stage I peak GPU memory (MiB) | Weekly template storage (MB) | Stage II training, 100 iterations (s) | Stage II full-test-set inference (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| METR-LA | 8 | 88.439 | 92,338 | 106.8 | 1.678 | 19.635 |
+| PEMS-BAY | 4 | 70.479 | 72,758 | 167.7 | 2.463 | 25.178 |
+| PEMS08 | 8 | 73.386 | 75,912 | 87.7 | 1.090 | 12.659 |
+
+Stage II training uses a batch size of 8, and full-test-set inference uses a batch size of 1. The two training columns time 100 consecutive optimization iterations at the stated batch sizes. The Stage I timing excludes dynamic embedding generation and weekly template aggregation. The Stage I GPU configuration and the scope of the reported peak memory (per device or aggregated) are unspecified in this benchmark summary.
+
+The total wall-clock time to train the two-stage system from scratch comprises four measurements: full Stage I pretraining, generation of the dynamic embeddings, construction and saving of the weekly template, and full Stage II training. The available measurements cover fixed-length training runs and repeated forecasting with the saved template. A full-run total requires separate wall-clock measurements of the four components.
+
 ## Notes and Caveats
 
 - `AlphaTraffic.py` currently saves only `weekly_template_field_4d.npz`; additional save calls for model weights, histories, and intermediate fields are present but commented out.
