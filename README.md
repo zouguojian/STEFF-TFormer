@@ -318,6 +318,14 @@ It retrieves external spatio-temporal priors from `E` by `day_of_week`, `minute_
 pred_future: [B, Q, N, 1]
 ```
 
+## Quantitative Analysis of the Embedding Field
+
+The [quantitative embedding-field analysis](docs/embedding-field-analysis.md)
+reports normalized group means for spatial sensor pairs (Table R9) and
+temporal slot pairs (Table R10). Across the evaluated slots and sensor,
+groups with larger differences in observed traffic speed generally have
+larger distances between their weekly template embeddings.
+
 ## Computational Efficiency
 
 The benchmark separates the offline cost of building the weekly template field from the cost of training and running a forecaster with that field.
