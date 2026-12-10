@@ -318,6 +318,12 @@ It retrieves external spatio-temporal priors from `E` by `day_of_week`, `minute_
 pred_future: [B, Q, N, 1]
 ```
 
+## Key Terms and Notation
+
+The [manuscript glossary](docs/notation.md) defines STEFF, TemporalFormer,
+and the two embedding fields. It also summarizes the symbols used for
+the support and valid periods, forecasting horizons, and weekly priors.
+
 ## Quantitative Analysis of the Embedding Field
 
 The [quantitative embedding-field analysis](docs/embedding-field-analysis.md)
