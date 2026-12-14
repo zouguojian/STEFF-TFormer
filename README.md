@@ -349,6 +349,14 @@ Stage II training uses a batch size of 8, and full-test-set inference uses a bat
 
 The total wall-clock time to train the two-stage system from scratch comprises four measurements: full Stage I pretraining, generation of the dynamic embeddings, construction and saving of the weekly template, and full Stage II training. The available measurements cover fixed-length training runs and repeated forecasting with the saved template. A full-run total requires separate wall-clock measurements of the four components.
 
+## Scalability Evaluation
+
+The [scalability evaluation](docs/scalability.md) summarizes the
+computational costs across three sensor networks, the scaling of the
+main operations, and the results across forecasting horizons. It also
+includes the full METR-LA configuration-sensitivity table and describes
+reuse of the weekly template across downstream forecasting architectures.
+
 ## Notes and Caveats
 
 - `AlphaTraffic.py` currently saves only `weekly_template_field_4d.npz`; additional save calls for model weights, histories, and intermediate fields are present but commented out.
