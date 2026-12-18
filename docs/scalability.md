@@ -32,13 +32,18 @@ STEFF-TFormer generates the 48 forecast steps in parallel in a single forward pa
 
 ## Implementation and validation
 
-The table lists the settings reported for the two stages. The training split is used to fit the models and construct the weekly template embedding field. The template is held fixed during downstream training and evaluation. Stage II uses validation loss to schedule learning-rate reductions, stop training, and select the checkpoint with the lowest validation loss. The test split is reserved for final evaluation.
+In the reported experiments, each dataset is split chronologically into training (70%), validation (10%), and test (20%) subsets. Both stages fit model weights on the training split. Stage I also constructs the weekly template embedding field from the training split. Stage II uses the fixed field during training and evaluation.
+
+At the end of each Stage II epoch, the held-out validation loss is used to update the best checkpoint and adjust the learning rate when progress plateaus. The reported runs used an early-stopping patience of 10 epochs without improvement. The checkpoint with the lowest validation loss is evaluated on the test split after training. Hyperparameter selection for the reported configuration uses validation performance. The METR-LA test-set sensitivity results below characterize the effect of varying individual settings after configuration selection.
+
+All baseline models use 48 input steps and 48 prediction steps, the same data splits, and the same evaluation metrics. Baselines are tuned independently for each dataset. When a previously reported configuration is available for the target dataset, it serves as the starting point for validation-based tuning. Otherwise, a broader search is conducted. Candidate weights are fitted on the training split, the configuration and checkpoint are selected on the validation split, and the test split is reserved for final evaluation.
 
 | Stage | Setting | Reported value |
 | --- | --- | --- |
 | I | Support period, valid period, and sliding stride | 288, 1, and 1 time steps |
 | I | Hidden dimension and embedding dimension | 128 and 64 |
 | I | Graph–Time–Precision blocks and temporal attention heads | 4 and 4 |
+| I | Random temporal masking probability | 0.25 |
 | I | Consistency and batch uniformity loss weights | 0.02 and 0.005 |
 | I | Optimizer, initial learning rate, and weight decay | Adam, 0.001, and 0.0001 |
 | II | Historical input length and forecast horizon | 48 time steps each |
@@ -48,25 +53,47 @@ The table lists the settings reported for the two stages. The training split is 
 
 The Stage I valid period is the target interval used for period conditioning within the training split. The held-out validation split is used for downstream model selection. To reproduce the training-split protocol with [AlphaTraffic.py](../AlphaTraffic.py), supply only the training-period observations to `--x_path`. For Stage II, set `--batch_size 8` explicitly. The current [main.py](../main.py) training function uses an Adam weight decay of `1e-5`.
 
-The tested values and corresponding forecasting metrics for the three Stage I settings varied on METR-LA appear in the next section.
+For reproduction, the current [main.py](../main.py) entry point passes an early-stopping patience of 50. Set its `early_stop_patience` argument to 10 to match the reported runs. The random masking probability in Stage I is controlled by `drop_prob` in `make_student_mask` in [AlphaTraffic.py](../AlphaTraffic.py). The `--dropout` option controls dropout in the network layers.
 
-## Configuration sensitivity on METR-LA (Table R11)
+## Investigated hyperparameter values (Table R12)
 
-Each experiment varies one Stage I setting: the support-period length (Pₛ = 144, 288, or 432), the embedding dimension (dₑ = 32, 64, or 128), or the number of Graph–Time–Precision encoder layers (L = 2, 4, or 6). The resulting field is used to train the downstream predictor under the same procedure.
+| Stage I setting | Investigated values | Reported configuration |
+| --- | --- | ---: |
+| Support-period length (Pₛ) | 144, 288, 432 | 288 |
+| Valid-period length (Pᵥ) | 1, 3, 6 | 1 |
+| Embedding dimension (dₑ) | 32, 64, 128 | 64 |
+| Number of encoder blocks (L) | 2, 4, 6 | 4 |
+| Random temporal masking probability | 0.10, 0.25, 0.40 | 0.25 |
+| Consistency loss weight (λ<sub>con</sub>) | 0.01, 0.02, 0.04 | 0.02 |
+| Batch uniformity loss weight (λ<sub>uni</sub>) | 0.0025, 0.005, 0.01 | 0.005 |
 
-Each horizon column reports **MAE / RMSE / MAPE (%)**.
+<a id="configuration-sensitivity-on-metr-la-table-r11"></a>
+
+## Configuration sensitivity on METR-LA (Table R13)
+
+Each alternative varies one Stage I setting around the reported configuration. The resulting field is used to train and evaluate the downstream predictor under the same protocol. The support-length, embedding-dimension, and encoder-depth rows also appear in the scalability analysis (Table R11).
+
+Each horizon reports **MAE / RMSE / MAPE (%)**. Bold and underlined values mark the best and second-best results, respectively, for each metric and horizon. Predictor parameter counts are included for the configurations reported in Table R11.
 
 | Configuration | Predictor parameters | Horizon 6 | Horizon 12 | Horizon 24 | Horizon 48 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Default (Pₛ = 288, dₑ = 64, L = 4) | 99,009 | 3.140 / 6.462 / 8.544 | 3.489 / 7.369 / 9.969 | 3.687 / 7.853 / 10.725 | 3.779 / 8.034 / 10.959 |
-| Pₛ = 144 | 99,009 | 3.201 / 6.659 / 8.758 | 3.514 / 7.476 / 10.006 | 3.689 / 7.884 / 10.636 | 3.773 / 8.040 / 10.838 |
+| STEFF-TFormer (reported configuration) | 99,009 | **3.140** / **6.462** / **8.544** | <ins>3.489</ins> / <ins>7.369</ins> / **9.969** | **3.687** / 7.853 / <ins>10.725</ins> | <ins>3.779</ins> / 8.034 / <ins>10.959</ins> |
+| Pₛ = 144 | 99,009 | 3.201 / 6.659 / 8.758 | 3.514 / 7.476 / <ins>10.006</ins> | <ins>3.689</ins> / 7.884 / **10.636** | **3.773** / 8.040 / **10.838** |
 | Pₛ = 432 | 99,009 | 3.210 / 6.594 / 8.903 | 3.534 / 7.430 / 10.258 | 3.712 / 7.858 / 10.961 | 3.803 / 8.046 / 11.295 |
+| Pᵥ = 3 | — | 3.207 / <ins>6.554</ins> / 9.186 | 3.520 / **7.353** / 10.373 | 3.706 / **7.776** / 10.985 | 3.803 / **7.963** / 11.252 |
+| Pᵥ = 6 | — | 3.226 / 6.589 / 9.150 | 3.557 / 7.415 / 10.406 | 3.738 / 7.821 / 11.067 | 3.828 / 7.992 / 11.317 |
 | dₑ = 32 | 101,121 | 3.177 / 6.602 / 8.707 | 3.513 / 7.471 / 10.077 | 3.713 / 7.955 / 10.861 | 3.810 / 8.145 / 11.147 |
 | dₑ = 128 | 107,265 | 3.215 / 6.646 / 9.205 | 3.523 / 7.414 / 10.396 | 3.713 / 7.848 / 11.065 | 3.805 / 8.018 / 11.262 |
 | L = 2 | 99,009 | 3.194 / 6.602 / 9.128 | 3.516 / 7.411 / 10.342 | 3.705 / 7.839 / 11.005 | 3.792 / 7.994 / 11.246 |
-| L = 6 | 99,009 | 3.265 / 6.667 / 9.261 | 3.571 / 7.438 / 10.437 | 3.733 / 7.805 / 10.971 | 3.813 / 7.968 / 11.191 |
+| L = 6 | 99,009 | 3.265 / 6.667 / 9.261 | 3.571 / 7.438 / 10.437 | 3.733 / <ins>7.805</ins> / 10.971 | 3.813 / <ins>7.968</ins> / 11.191 |
+| Masking probability = 0.10 | — | 3.188 / 6.640 / 9.149 | 3.517 / 7.449 / 10.382 | 3.718 / 7.886 / 11.071 | 3.809 / 8.042 / 11.310 |
+| Masking probability = 0.40 | — | 3.215 / 6.647 / 9.040 | 3.540 / 7.464 / 10.270 | 3.722 / 7.866 / 10.921 | 3.807 / 8.014 / 11.182 |
+| λ<sub>con</sub> = 0.01 | — | 3.234 / 6.673 / 9.302 | 3.551 / 7.475 / 10.456 | 3.726 / 7.879 / 11.052 | 3.809 / 8.035 / 11.283 |
+| λ<sub>con</sub> = 0.04 | — | 3.189 / 6.566 / 8.944 | 3.521 / 7.409 / 10.217 | 3.713 / 7.837 / 10.918 | 3.801 / 7.999 / 11.214 |
+| λ<sub>uni</sub> = 0.0025 | — | 3.255 / 6.677 / 9.157 | 3.582 / 7.512 / 10.477 | 3.758 / 7.934 / 11.155 | 3.851 / 8.116 / 11.448 |
+| λ<sub>uni</sub> = 0.01 | — | <ins>3.144</ins> / 6.600 / <ins>8.674</ins> | **3.482** / 7.443 / 10.069 | 3.694 / 7.932 / 10.874 | 3.804 / 8.145 / 11.181 |
 
-Across the evaluated configurations, 48-step MAE ranges from 3.773 to 3.813. Reducing dₑ from 64 to 32 halves weekly template storage, with 48-step MAE changing from 3.779 to 3.810. Reducing L from 4 to 2 changes 48-step MAE from 3.779 to 3.792. With dₑ set to 32 or 128, a linear projection maps the embeddings to the predictor's 64-dimensional input, accounting for the additional predictor parameters in those configurations.
+Across the 15 configurations, 48-step MAE ranges from 3.773 to 3.851. The reported configuration has the lowest MAE at horizons 6 and 24 and the lowest RMSE at horizons 6 and 12. The best values at horizon 48 vary by metric. Reducing dₑ from 64 to 32 halves weekly template storage, with 48-step MAE changing from 3.779 to 3.810. With dₑ set to 32 or 128, a linear projection maps the embeddings to the predictor's 64-dimensional input, accounting for the additional predictor parameters.
 
 ## Reuse across forecasting architectures
 
