@@ -30,6 +30,26 @@ The dense graph aggregation term is quadratic in N and is incurred in offline St
 
 STEFF-TFormer generates the 48 forecast steps in parallel in a single forward pass. On these five-minute benchmarks, horizons 6, 12, 24, and 48 correspond to 30, 60, 120, and 240 minutes. At horizon 48, the model achieves the lowest MAE, RMSE, and MAPE among the compared models on all three benchmarks. Relative to the best baseline for each metric, the reductions in MAE, RMSE, and MAPE are 4.38%, 4.49%, and 4.61% on METR-LA and 4.51%, 7.42%, and 13.64% on PEMS-BAY. METR-LA and PEMS-BAY evaluate traffic speed, and PEMS08 evaluates traffic flow.
 
+## Implementation and validation
+
+The table lists the settings reported for the two stages. The training split is used to fit the models and construct the weekly template embedding field. The template is held fixed during downstream training and evaluation. Stage II uses validation loss to schedule learning-rate reductions, stop training, and select the checkpoint with the lowest validation loss. The test split is reserved for final evaluation.
+
+| Stage | Setting | Reported value |
+| --- | --- | --- |
+| I | Support period, valid period, and sliding stride | 288, 1, and 1 time steps |
+| I | Hidden dimension and embedding dimension | 128 and 64 |
+| I | Graph–Time–Precision blocks and temporal attention heads | 4 and 4 |
+| I | Consistency and batch uniformity loss weights | 0.02 and 0.005 |
+| I | Optimizer, initial learning rate, and weight decay | Adam, 0.001, and 0.0001 |
+| II | Historical input length and forecast horizon | 48 time steps each |
+| II | TemporalFormer hidden dimension and attention heads | 64 and 8 |
+| II | Training batch size in the reported experiments | 8 |
+| II | Optimizer and initial learning rate | Adam and 0.001 |
+
+The Stage I valid period is the target interval used for period conditioning within the training split. The held-out validation split is used for downstream model selection. To reproduce the training-split protocol with [AlphaTraffic.py](../AlphaTraffic.py), supply only the training-period observations to `--x_path`. For Stage II, set `--batch_size 8` explicitly. The current [main.py](../main.py) training function uses an Adam weight decay of `1e-5`.
+
+The tested values and corresponding forecasting metrics for the three Stage I settings varied on METR-LA appear in the next section.
+
 ## Configuration sensitivity on METR-LA (Table R11)
 
 Each experiment varies one Stage I setting: the support-period length (Pₛ = 144, 288, or 432), the embedding dimension (dₑ = 32, 64, or 128), or the number of Graph–Time–Precision encoder layers (L = 2, 4, or 6). The resulting field is used to train the downstream predictor under the same procedure.
